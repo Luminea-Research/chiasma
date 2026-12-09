@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chiasma-v4"
+version = "0.1.0"
+description = "Project Chiasma (V4): Multi-world GPU structural neuroevolution studying functional subgraph recombination, Fisher-Muller clonal interference, Muller's Ratchet, mate choice, and dynamic demography."
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [
+  { name = "Martin Schweizer" }
+]
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.12",
+  "torch>=2.4",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["chiasma*"]

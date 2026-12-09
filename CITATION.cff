@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "Project Chiasma (V4): Executable Preregistration and Multi-World GPU Structural Neuroevolution Testbed"
+message: "If you use this software, preregistered protocol, or empirical benchmarks, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: Schweizer
+    given-names: Martin
+    affiliation: "Luminea Research — Independent AI Research, Munich, Germany"
+repository-code: "https://github.com/Luminea-Research/chiasma"
+url: "https://luminea-research.org"
+license: Apache-2.0
+version: "0.1.0-preregistration"
+date-released: "2026-12-09"
+keywords:
+  - neuroevolution
+  - genetic-recombination
+  - clonal-interference
+  - mullers-ratchet
+  - artificial-life
+  - preregistration

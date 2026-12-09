@@ -1,0 +1,21 @@
+{
+  "title": "Project Chiasma (V4) — Executable Preregistration: Subgraph Recombination, Clonal Interference, and Mutational Load in Variable-Topology Neural Agents",
+  "upload_type": "software",
+  "description": "Publicly timestamped executable preregistration (v0.1.0-preregistration) for Project Chiasma (V4), locking all neural topology operators, variable-N Beverton-Holt demographic dynamics, 17 experimental arms, blind clonal calibration parameters, SHA-256 source checksums, and the deterministic 6-row Intersection-Union Truth-Table statistical evaluation script prior to executing any of the 50 holdout worlds (seeds 90,001-90,050).",
+  "creators": [
+    {
+      "name": "Schweizer, Martin",
+      "affiliation": "Luminea Research — Independent AI Research, Munich, Germany"
+    }
+  ],
+  "access_right": "open",
+  "license": "Apache-2.0",
+  "keywords": [
+    "neuroevolution",
+    "sexual recombination",
+    "Fisher-Muller effect",
+    "Muller's ratchet",
+    "artificial life",
+    "executable preregistration"
+  ]
+}

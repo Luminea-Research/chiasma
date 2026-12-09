@@ -1,0 +1,431 @@
+{
+  "tag": "calibrated500",
+  "generations": 500,
+  "pilot_world_seeds": [
+    10001,
+    10002,
+    10003,
+    10004,
+    10005,
+    10006,
+    10007,
+    10008,
+    10009,
+    10010,
+    10011,
+    10012
+  ],
+  "strict_clonal_only_blindness": true,
+  "config_snapshot": {
+    "max_pop_per_world": 128,
+    "num_regions": 4,
+    "migration_rate": 0.06,
+    "obs_dim": 14,
+    "act_dim": 2,
+    "max_hidden": 64,
+    "init_active_hidden": 4,
+    "init_edge_density": 0.35,
+    "arena_half_size": 6.0,
+    "ticks_per_generation": 64,
+    "dt": 0.32,
+    "drag": 0.7,
+    "max_thrust": 1.45,
+    "birth_energy": 1.0,
+    "e0_food_yield": 0.052,
+    "basal_cost_per_tick": 0.0032,
+    "motor_cost_coeff": 0.0018,
+    "node_cost_per_tick": 8e-05,
+    "edge_cost_per_tick": 1.2e-05,
+    "repro_energy_threshold": 0.35,
+    "base_fecundity_f0": 2.6,
+    "max_offspring_per_parent": 6,
+    "tournament_k": 3,
+    "weight_mut_prob_per_offspring": 0.75,
+    "weight_mut_sigma": 0.085,
+    "add_edge_prob": 0.12,
+    "prune_edge_prob": 0.12,
+    "dup_node_prob": 0.045,
+    "deactivate_node_prob": 0.03,
+    "min_active_hidden": 2,
+    "crossover_prob": 0.8,
+    "probe_steps": 16,
+    "synaptic_weight_limit": 2.5,
+    "ratchet_u_per_offspring": 0.085,
+    "ratchet_s_damping": 0.012,
+    "ratchet_atp_damping": 0.0035,
+    "hebb_decay": 0.92,
+    "hebb_eta_max": 0.035
+  },
+  "clonal_arms": {
+    "A01_E0_clonal": {
+      "mean_y_cg_end": 0.18403,
+      "sd_y_cg_end": 0.05055,
+      "mean_y_cg_auc": 0.13765,
+      "mean_alive_end": 100.67,
+      "extinct_worlds_end": 0,
+      "mean_active_nodes_end": 4.857,
+      "mean_active_edges_end": 25.585,
+      "mean_effective_ne": 56.33,
+      "least_loaded_kmin_end": 0.0,
+      "wall_seconds": 229.427,
+      "governor": {
+        "profile": "eco_background",
+        "cpu_threads": 4,
+        "below_normal_priority": true,
+        "max_observed_temp_c": 78,
+        "max_observed_power_w": 17.92,
+        "soft_throttle_events": 9,
+        "hard_cooldown_events": 0,
+        "total_pacing_sleep_s": 6.92
+      },
+      "trajectory": [
+        {
+          "generation": 0,
+          "mean_y_cg": -0.133372962474823,
+          "sd_y_cg": 0.00799731258302927,
+          "mean_alive": 128.0,
+          "extinct_worlds": 0
+        },
+        {
+          "generation": 100,
+          "mean_y_cg": 0.12870250642299652,
+          "sd_y_cg": 0.044740229845047,
+          "mean_alive": 101.83333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 57.00918511191088,
+          "kmin": 0.0,
+          "gpu_temp_c": 76,
+          "gpu_power_w": 15.05
+        },
+        {
+          "generation": 200,
+          "mean_y_cg": 0.16984479129314423,
+          "sd_y_cg": 0.04043874517083168,
+          "mean_alive": 100.08333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 58.30964075344901,
+          "kmin": 0.0,
+          "gpu_temp_c": 77,
+          "gpu_power_w": 14.69
+        },
+        {
+          "generation": 300,
+          "mean_y_cg": 0.17412246763706207,
+          "sd_y_cg": 0.037318792194128036,
+          "mean_alive": 95.41666666666667,
+          "extinct_worlds": 0,
+          "effective_ne": 57.74205362180482,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.19
+        },
+        {
+          "generation": 400,
+          "mean_y_cg": 0.19027234613895416,
+          "sd_y_cg": 0.02367318421602249,
+          "mean_alive": 109.58333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 61.834507259029444,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.95
+        },
+        {
+          "generation": 500,
+          "mean_y_cg": 0.18403346836566925,
+          "sd_y_cg": 0.04839480295777321,
+          "mean_alive": 100.66666666666667,
+          "extinct_worlds": 0,
+          "effective_ne": 53.6933374132495,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.79
+        }
+      ]
+    },
+    "A03_E1_clonal": {
+      "mean_y_cg_end": -0.03185,
+      "sd_y_cg_end": 0.17625,
+      "mean_y_cg_auc": -0.10088,
+      "mean_alive_end": 86.67,
+      "extinct_worlds_end": 0,
+      "mean_active_nodes_end": 7.63,
+      "mean_active_edges_end": 54.957,
+      "mean_effective_ne": 32.425,
+      "least_loaded_kmin_end": 0.0,
+      "wall_seconds": 244.171,
+      "governor": {
+        "profile": "eco_background",
+        "cpu_threads": 4,
+        "below_normal_priority": true,
+        "max_observed_temp_c": 78,
+        "max_observed_power_w": 17.92,
+        "soft_throttle_events": 9,
+        "hard_cooldown_events": 0,
+        "total_pacing_sleep_s": 12.94
+      },
+      "trajectory": [
+        {
+          "generation": 0,
+          "mean_y_cg": -0.25781378149986267,
+          "sd_y_cg": 0.013161035254597664,
+          "mean_alive": 128.0,
+          "extinct_worlds": 0
+        },
+        {
+          "generation": 100,
+          "mean_y_cg": -0.13774046301841736,
+          "sd_y_cg": 0.19432850182056427,
+          "mean_alive": 85.75,
+          "extinct_worlds": 0,
+          "effective_ne": 36.05572861358382,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.44
+        },
+        {
+          "generation": 200,
+          "mean_y_cg": -0.12406634539365768,
+          "sd_y_cg": 0.23685409128665924,
+          "mean_alive": 86.33333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 32.84995325005747,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.59
+        },
+        {
+          "generation": 300,
+          "mean_y_cg": -0.06574541330337524,
+          "sd_y_cg": 0.22787554562091827,
+          "mean_alive": 90.33333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 31.45221710606265,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.65
+        },
+        {
+          "generation": 400,
+          "mean_y_cg": -0.032026976346969604,
+          "sd_y_cg": 0.2092098891735077,
+          "mean_alive": 87.58333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 31.34677786747646,
+          "kmin": 0.0,
+          "gpu_temp_c": 75,
+          "gpu_power_w": 16.94
+        },
+        {
+          "generation": 500,
+          "mean_y_cg": -0.03184511139988899,
+          "sd_y_cg": 0.16874857246875763,
+          "mean_alive": 86.66666666666667,
+          "extinct_worlds": 0,
+          "effective_ne": 31.82939613721476,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.61
+        }
+      ]
+    },
+    "A06_E2_clonal": {
+      "mean_y_cg_end": -0.39715,
+      "sd_y_cg_end": 0.13147,
+      "mean_y_cg_auc": -0.39323,
+      "mean_alive_end": 81.58,
+      "extinct_worlds_end": 0,
+      "mean_active_nodes_end": 5.895,
+      "mean_active_edges_end": 33.195,
+      "mean_effective_ne": 30.449,
+      "least_loaded_kmin_end": 0.0,
+      "wall_seconds": 243.117,
+      "governor": {
+        "profile": "eco_background",
+        "cpu_threads": 4,
+        "below_normal_priority": true,
+        "max_observed_temp_c": 78,
+        "max_observed_power_w": 17.92,
+        "soft_throttle_events": 9,
+        "hard_cooldown_events": 0,
+        "total_pacing_sleep_s": 18.96
+      },
+      "trajectory": [
+        {
+          "generation": 0,
+          "mean_y_cg": -0.40907707810401917,
+          "sd_y_cg": 0.01733749732375145,
+          "mean_alive": 128.0,
+          "extinct_worlds": 0
+        },
+        {
+          "generation": 100,
+          "mean_y_cg": -0.40105733275413513,
+          "sd_y_cg": 0.08079168200492859,
+          "mean_alive": 84.75,
+          "extinct_worlds": 0,
+          "effective_ne": 29.525572148967118,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.29
+        },
+        {
+          "generation": 200,
+          "mean_y_cg": -0.4034455120563507,
+          "sd_y_cg": 0.11433175206184387,
+          "mean_alive": 86.58333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 31.213586683818548,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.55
+        },
+        {
+          "generation": 300,
+          "mean_y_cg": -0.37198886275291443,
+          "sd_y_cg": 0.20725174248218536,
+          "mean_alive": 82.66666666666667,
+          "extinct_worlds": 0,
+          "effective_ne": 32.75495488156978,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.55
+        },
+        {
+          "generation": 400,
+          "mean_y_cg": -0.38652801513671875,
+          "sd_y_cg": 0.10432543605566025,
+          "mean_alive": 80.91666666666667,
+          "extinct_worlds": 0,
+          "effective_ne": 28.5189825842025,
+          "kmin": 0.0,
+          "gpu_temp_c": 75,
+          "gpu_power_w": 16.34
+        },
+        {
+          "generation": 500,
+          "mean_y_cg": -0.3971545696258545,
+          "sd_y_cg": 0.1258697509765625,
+          "mean_alive": 81.58333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 30.98983379878268,
+          "kmin": 0.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.21
+        }
+      ]
+    },
+    "A08_E1_rat_clonal": {
+      "mean_y_cg_end": -0.09504,
+      "sd_y_cg_end": 0.2265,
+      "mean_y_cg_auc": -0.11825,
+      "mean_alive_end": 88.33,
+      "extinct_worlds_end": 0,
+      "mean_active_nodes_end": 6.644,
+      "mean_active_edges_end": 50.957,
+      "mean_effective_ne": 35.305,
+      "least_loaded_kmin_end": 38.4167,
+      "wall_seconds": 253.799,
+      "governor": {
+        "profile": "eco_background",
+        "cpu_threads": 4,
+        "below_normal_priority": true,
+        "max_observed_temp_c": 78,
+        "max_observed_power_w": 17.92,
+        "soft_throttle_events": 9,
+        "hard_cooldown_events": 0,
+        "total_pacing_sleep_s": 24.98
+      },
+      "trajectory": [
+        {
+          "generation": 0,
+          "mean_y_cg": -0.25781378149986267,
+          "sd_y_cg": 0.013161035254597664,
+          "mean_alive": 128.0,
+          "extinct_worlds": 0
+        },
+        {
+          "generation": 100,
+          "mean_y_cg": -0.10144119709730148,
+          "sd_y_cg": 0.14206889271736145,
+          "mean_alive": 86.08333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 34.9860107116154,
+          "kmin": 5.5,
+          "gpu_temp_c": 75,
+          "gpu_power_w": 16.43
+        },
+        {
+          "generation": 200,
+          "mean_y_cg": -0.08602949231863022,
+          "sd_y_cg": 0.1710091531276703,
+          "mean_alive": 82.91666666666667,
+          "extinct_worlds": 0,
+          "effective_ne": 37.83639859580848,
+          "kmin": 13.75,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.46
+        },
+        {
+          "generation": 300,
+          "mean_y_cg": -0.10513392835855484,
+          "sd_y_cg": 0.2317184954881668,
+          "mean_alive": 87.83333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 35.44941665172532,
+          "kmin": 22.416666666666668,
+          "gpu_temp_c": 75,
+          "gpu_power_w": 16.89
+        },
+        {
+          "generation": 400,
+          "mean_y_cg": -0.12219411879777908,
+          "sd_y_cg": 0.1870327740907669,
+          "mean_alive": 80.16666666666667,
+          "extinct_worlds": 0,
+          "effective_ne": 33.49138329049522,
+          "kmin": 30.0,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.47
+        },
+        {
+          "generation": 500,
+          "mean_y_cg": -0.0950448215007782,
+          "sd_y_cg": 0.21685558557510376,
+          "mean_alive": 88.33333333333333,
+          "extinct_worlds": 0,
+          "effective_ne": 38.37864390120642,
+          "kmin": 38.416666666666664,
+          "gpu_temp_c": 74,
+          "gpu_power_w": 14.43
+        }
+      ]
+    }
+  },
+  "dfe_and_desai_fisher": {
+    "n_alive_sampled": 1040,
+    "frac_deleterious": 0.4365,
+    "frac_neutral": 0.2115,
+    "u_beneficial": 0.3519,
+    "mean_s_beneficial": 0.1482,
+    "mean_s_deleterious": 0.1314,
+    "effective_ne": 32.42,
+    "ne_times_ub": 11.4111,
+    "desai_fisher_gamma_b128": 35.8214,
+    "desai_fisher_gamma_b256_proj": 103.2811,
+    "in_clonal_interference_regime": true
+  },
+  "haigh_analytical_n0": 0.8075,
+  "derived_e0_tost_bound_delta_eq": 0.02123,
+  "iut_power_simulation": {
+    "k_worlds": 50,
+    "n_monte_carlo": 4000,
+    "null_fwer_any_gate": 0.0095,
+    "sesoi_on_did_dz042_p1_power": 0.879,
+    "sesoi_on_did_dz042_p2_power": 0.881,
+    "sesoi_on_did_dz042_any_gate_power": 0.9922,
+    "single_pair_dz050_p1_power": 0.722,
+    "single_pair_dz050_p2_power": 0.756,
+    "single_pair_dz050_any_gate_power": 0.9377
+  }
+}
