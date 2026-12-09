@@ -172,7 +172,7 @@ def main() -> None:
                 child.unlink()
     RELEASE_DIR.mkdir(parents=True, exist_ok=True)
 
-    for fname in ("CITATION.cff", "README.md", "PREREGISTRATION.md", "pyproject.toml", "SHA256SUMS.txt", ".zenodo.json"):
+    for fname in ("CITATION.cff", "README.md", "PREREGISTRATION.md", "pyproject.toml", "SHA256SUMS.txt", ".zenodo.json", ".gitattributes"):
         shutil.copy2(V4_ROOT / fname, RELEASE_DIR / fname)
     if (V4_ROOT / "PREREGISTRATION_UNLOCK.json").exists():
         shutil.copy2(V4_ROOT / "PREREGISTRATION_UNLOCK.json", RELEASE_DIR / "PREREGISTRATION_UNLOCK.json")
