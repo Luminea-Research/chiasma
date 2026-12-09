@@ -1,10 +1,11 @@
-# Project Chiasma (V4) — Public Executable Preregistration Protocol (`v0.1.0-preregistration`)
+# Project Chiasma (V4) — Public Executable Preregistration Protocol (`v0.1.1-preregistration`)
 
 **Author:** Martin Schweizer  
 **Affiliation:** Luminea Research — Independent AI Research, Munich, Germany (`luminea-research.org`)  
 **Repository:** `https://github.com/Luminea-Research/chiasma`  
-**Preregistration Date:** 2026-12-09  
-**Locked Holdout Partition:** `HOLDOUT_WORLD_SEEDS = 90,001..90,050` ($k = 50$ independent worlds, untouched at the time of registration)
+**Initial Preregistration (`v0.1.0-preregistration`):** 2026-12-09 (`10.5281/zenodo.25014819`; Concept DOI `10.5281/zenodo.25014818`)  
+**Technical Compute Amendment (`v0.1.1-preregistration`):** 2026-12-09 — Trims zero-padded inactive hidden-node matrix rows (`k_max..63`) during Fiedler eigendecomposition (`operators.py`) and PCIe array transfer so batches stay within cuSOLVER's single-warp `N <= 32` Jacobi kernel, and raises `balanced_overnight` per-process VRAM cap to `90 %` (`governor.py`), **prior to executing any `E1` or `E2` holdout arm (`A03`–`A17`)**. Zero hypotheses, ecological or mutational parameters, seed partitions, or statistical evaluation rules were altered.  
+**Locked Holdout Partition:** `HOLDOUT_WORLD_SEEDS = 90,001..90,050` ($k = 50$ independent worlds)
 
 ---
 

@@ -92,10 +92,10 @@ class TestChiasmaStage1Invariances(unittest.TestCase):
         self.assertEqual(len(s_val & s_hold), 0)
         self.assertEqual(len(EXPERIMENTAL_ARMS_V4), 17)
 
-        # Holdout lock enforcement
+        # Holdout lock enforcement when no DOI unlock certificate is provided
         self.assertFalse(PREREGISTRATION_LOCKED)
         with self.assertRaises(RuntimeError):
-            assert_seed_allowed(HOLDOUT_WORLD_SEEDS[0])
+            assert_seed_allowed(HOLDOUT_WORLD_SEEDS[0], unlock_file=Path("__missing_unlock_cert__.json"))
         assert_seed_allowed(PILOT_WORLD_SEEDS[0])
         assert_seed_allowed(VALIDATION_SEEDS[0])
 

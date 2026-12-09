@@ -9,7 +9,7 @@ authors:
 repository-code: "https://github.com/Luminea-Research/chiasma"
 url: "https://luminea-research.org"
 license: Apache-2.0
-version: "0.1.0-preregistration"
+version: "0.1.1-preregistration"
 date-released: "2026-12-09"
 keywords:
   - neuroevolution

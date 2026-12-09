@@ -174,8 +174,6 @@ def main() -> None:
 
     for fname in ("CITATION.cff", "README.md", "PREREGISTRATION.md", "pyproject.toml", "SHA256SUMS.txt", ".zenodo.json", ".gitattributes"):
         shutil.copy2(V4_ROOT / fname, RELEASE_DIR / fname)
-    if (V4_ROOT / "PREREGISTRATION_UNLOCK.json").exists():
-        shutil.copy2(V4_ROOT / "PREREGISTRATION_UNLOCK.json", RELEASE_DIR / "PREREGISTRATION_UNLOCK.json")
 
     (RELEASE_DIR / ".gitignore").write_text(PUBLIC_GITIGNORE, encoding="utf-8")
     (RELEASE_DIR / "LICENSE").write_text(APACHE_AND_CC_LICENSE, encoding="utf-8")

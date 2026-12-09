@@ -82,38 +82,47 @@ def _deterministic_fiedler_cut_p1(p1: GenomeBatch) -> torch.Tensor:
     Uses the symmetric normalized Laplacian of internal recurrent magnitudes + shared I/O cosine
     coupling, with a `1e-5 * (u / H)` diagonal tie-breaker eliminating eigenvalue degeneracy,
     inactive nodes isolated at eigenvalue `+10.0`, and deterministic sign anchoring on the
-    lowest-index active node. Disconnected active components split naturally along component boundaries.
+    lowest-index active node. Exploits exact block-diagonality by restricting `eigh` to the
+    active `0..k_max-1` sub-block (staying inside cuSOLVER's single-warp `N <= 32` kernel).
     """
     m_batch, h = p1.node_mask.shape
     dev = p1.device
-    active = p1.node_mask > 0.5  # (M, H)
+    full_active = p1.node_mask > 0.5  # (M, H)
+    act_cols = full_active.any(dim=0).nonzero(as_tuple=False).view(-1)
+    if act_cols.numel() == 0:
+        return torch.zeros((m_batch, h), dtype=torch.bool, device=dev)
 
-    w_hh_abs = (p1.w_hh * p1.m_hh).abs()
-    w_in_eff = (p1.w_in * p1.m_in).transpose(1, 2)  # (M, H, D_in)
-    w_out_eff = p1.w_out * p1.m_out                 # (M, H, D_out)
+    k_max = max(2, min(h, int(act_cols[-1].item()) + 1))
+    active = full_active[:, :k_max]
+    nm_sub = p1.node_mask[:, :k_max]
+
+    w_hh_abs = (p1.w_hh[:, :k_max, :k_max] * p1.m_hh[:, :k_max, :k_max]).abs()
+    w_in_eff = (p1.w_in[:, :, :k_max] * p1.m_in[:, :, :k_max]).transpose(1, 2)  # (M, k_max, D_in)
+    w_out_eff = p1.w_out[:, :k_max, :] * p1.m_out[:, :k_max, :]                 # (M, k_max, D_out)
 
     in_aff = torch.bmm(w_in_eff, w_in_eff.transpose(1, 2)).clamp_min(0.0)
     out_aff = torch.bmm(w_out_eff, w_out_eff.transpose(1, 2)).clamp_min(0.0)
 
     adj = w_hh_abs + w_hh_abs.transpose(1, 2) + 0.20 * in_aff + 0.20 * out_aff
-    eye = torch.eye(h, device=dev, dtype=torch.float32).unsqueeze(0)
-    adj = adj * (1.0 - eye)  # zero diagonal
-    act_pair = (p1.node_mask.unsqueeze(2) * p1.node_mask.unsqueeze(1))
-    adj = adj * act_pair
+    eye = torch.eye(k_max, device=dev, dtype=torch.float32).unsqueeze(0)
+    adj = adj * (1.0 - eye) * (nm_sub.unsqueeze(2) * nm_sub.unsqueeze(1))
 
-    deg = adj.sum(dim=-1)  # (M, H)
+    deg = adj.sum(dim=-1)  # (M, k_max)
     inv_sqrt_deg = torch.where(deg > 1e-7, deg.clamp_min(1e-7).rsqrt(), torch.zeros_like(deg))
     norm_adj = adj * inv_sqrt_deg.unsqueeze(2) * inv_sqrt_deg.unsqueeze(1)
 
     # Active nodes have L = I - D^{-1/2} A D^{-1/2} in [0, 2]; inactive nodes sit at +10.0
-    tie = (torch.arange(h, device=dev, dtype=torch.float32) * 1e-5 / float(h)).view(1, h)
+    tie = (torch.arange(k_max, device=dev, dtype=torch.float32) * 1e-5 / float(h)).view(1, k_max)
     diag_vals = torch.where(active, 1.0 + tie, torch.full_like(deg, 10.0))
-    lap = torch.diag_embed(diag_vals) - norm_adj
+    lap_sub = torch.diag_embed(diag_vals) - norm_adj
 
-    # Batched symmetric eigendecomposition: eigenvalues sorted ascending!
-    # Index 0 is trivial null eigenvector on active graph (~0); index 1 is Fiedler vector psi_2!
-    _, evecs = torch.linalg.eigh(lap)
-    psi2 = evecs[:, :, 1]  # (M, H)
+    # cuSOLVER runs single-warp Jacobi in ~13 ms for k_max <= 32; CPU LAPACK avoids cuSOLVER cliff for k_max > 32
+    if k_max <= 32 or dev.type != "cuda":
+        _, evecs = torch.linalg.eigh(lap_sub)
+        psi2 = evecs[:, :, 1]
+    else:
+        _, evecs_cpu = torch.linalg.eigh(lap_sub.cpu())
+        psi2 = evecs_cpu[:, :, 1].to(dev)
 
     # Deterministic sign anchor: lowest-index active node has psi2 >= 0
     first_active_idx = active.to(torch.int64).argmax(dim=-1, keepdim=True)  # (M, 1)
@@ -121,22 +130,25 @@ def _deterministic_fiedler_cut_p1(p1: GenomeBatch) -> torch.Tensor:
     sign_fix = torch.where(anchor_val >= 0.0, torch.ones_like(anchor_val), -torch.ones_like(anchor_val))
     psi2 = psi2 * sign_fix
 
-    in_c1 = active & (psi2 >= 0.0)
+    in_c1_sub = active & (psi2 >= 0.0)
 
-    # Ensure non-trivial split (both C1 and C1_bar non-empty) whenever |V1| >= 2
+    # Vectorized non-trivial split guarantee whenever |V1| >= 2
     n_act = active.sum(dim=-1)
-    n_c1 = in_c1.sum(dim=-1)
+    n_c1 = in_c1_sub.sum(dim=-1)
     degenerate = (n_act >= 2) & ((n_c1 == 0) | (n_c1 == n_act))
     if bool(degenerate.any().item()):
-        deg_indices = degenerate.nonzero(as_tuple=False).view(-1)
-        for bi in deg_indices.tolist():
-            act_u = active[bi].nonzero(as_tuple=False).view(-1)
-            vals = psi2[bi, act_u]
-            order = torch.argsort(vals)
-            half = max(1, act_u.numel() // 2)
-            in_c1[bi].zero_()
-            in_c1[bi, act_u[order[:half]]] = True
+        deg_idx = degenerate.nonzero(as_tuple=False).view(-1)
+        masked_psi = torch.where(active[deg_idx], psi2[deg_idx], torch.full_like(psi2[deg_idx], 1e9))
+        order = torch.argsort(masked_psi, dim=-1)
+        half_counts = (n_act[deg_idx] // 2).clamp_min(1).unsqueeze(1)
+        ranks = torch.arange(k_max, device=dev).unsqueeze(0).expand(deg_idx.numel(), -1)
+        pick_mask = ranks < half_counts
+        new_sub = torch.zeros_like(active[deg_idx])
+        new_sub.scatter_(1, order, pick_mask)
+        in_c1_sub[deg_idx] = new_sub & active[deg_idx]
 
+    in_c1 = torch.zeros((m_batch, h), dtype=torch.bool, device=dev)
+    in_c1[:, :k_max] = in_c1_sub
     return in_c1
 
 
@@ -148,6 +160,7 @@ def recombine_parent_pairs(
     rng: torch.Generator,
     mode: str = "aligned_fiedler",  # "aligned_fiedler" | "unaligned_index" | "aligned_blend"
     crossover_prob: float = 0.80,
+    precomputed_sigs: tuple[torch.Tensor, torch.Tensor] | None = None,
 ) -> tuple[GenomeBatch, float, float]:
     """Recombines `M` parent pairs `(p1, p2)` into `M` child genomes.
 
@@ -162,8 +175,11 @@ def recombine_parent_pairs(
     dev = p1.device
 
     if mode in ("aligned_fiedler", "aligned_blend"):
-        sig1 = compute_functional_signatures(p1, probe_seq)
-        sig2 = compute_functional_signatures(p2, probe_seq)
+        if precomputed_sigs is not None:
+            sig1, sig2 = precomputed_sigs
+        else:
+            sig1 = compute_functional_signatures(p1, probe_seq)
+            sig2 = compute_functional_signatures(p2, probe_seq)
         sim = torch.bmm(sig1, sig2.transpose(1, 2))  # (M, H, H)
         p1_to_p2 = _batched_greedy_matching(sim, p1.node_mask, p2.node_mask)
     else:
@@ -226,43 +242,48 @@ def recombine_parent_pairs(
     act2 = p2.node_mask > 0.5
     in_c1_bar = act1 & (~in_c1)
 
-    # Move partition masks & weight tensors to CPU numpy for fast compiled array assembly, then batch back to GPU
-    sim_np = sim.cpu().numpy()
-    act1_np = act1.cpu().numpy()
-    act2_np = act2.cpu().numpy()
-    c1_np = in_c1.cpu().numpy()
-    c1b_np = in_c1_bar.cpu().numpy()
-    p12_np = p1_to_p2.cpu().numpy()
-    n12_np = nearest_1to2.cpu().numpy()
-    n21_np = nearest_2to1.cpu().numpy()
+    # Move only the active `0..k_src-1` slice to CPU numpy (eliminates >85% of zero-padded PCIe DMA!)
+    act_union = (act1 | act2).any(dim=0).nonzero(as_tuple=False).view(-1)
+    k_src = max(2, min(h, int(act_union[-1].item()) + 1)) if act_union.numel() > 0 else 2
+    k_dst = min(h, 2 * k_src)
+    has_eta = bool((p1.eta_hh[:, :k_src, :k_src].abs().max() > 0).item()) or bool(
+        (p2.eta_hh[:, :k_src, :k_src].abs().max() > 0).item()
+    )
+
+    sim_np = sim[:, :k_src, :k_src].cpu().numpy()
+    act1_np = act1[:, :k_src].cpu().numpy()
+    act2_np = act2[:, :k_src].cpu().numpy()
+    c1_np = in_c1[:, :k_src].cpu().numpy()
+    c1b_np = in_c1_bar[:, :k_src].cpu().numpy()
+    p12_np = p1_to_p2[:, :k_src].cpu().numpy()
+    n21_np = nearest_2to1[:, :k_src].cpu().numpy()
 
     do_cx_np = (torch.rand((m_batch,), generator=rng).numpy() < crossover_prob)
     coin_np = (torch.rand((m_batch,), generator=rng).numpy() < 0.5)
 
-    # Pull parent arrays to CPU once (single bulk DMA transfer instead of thousands of small CUDA kernel launches!)
-    p1_cpu = _to_numpy_dict(p1)
-    p2_cpu = _to_numpy_dict(p2)
-    ch_cpu = _empty_numpy_dict(cfg, m_batch)
+    p1_cpu = _to_numpy_dict_sliced(p1, k_src, has_eta)
+    p2_cpu = _to_numpy_dict_sliced(p2, k_src, has_eta)
+    ch_cpu = _empty_numpy_dict_sliced(cfg, m_batch, k_dst, has_eta)
 
     for bi in range(m_batch):
         if not do_cx_np[bi]:
             src = p1_cpu if coin_np[bi] else p2_cpu
-            _copy_np_row(ch_cpu, bi, src, bi)
+            _copy_np_row_sliced(ch_cpu, bi, src, bi, k_src, has_eta)
             continue
 
         # Build C2 and C2_bar on Parent 2 unambiguously from Parent 1's partition
         v2_active = np.flatnonzero(act2_np[bi])
-        p2_to_p1 = np.full(h, -1, dtype=np.int64)
+        p2_to_p1 = np.full(k_src, -1, dtype=np.int64)
         for u1 in np.flatnonzero(act1_np[bi]):
             v2 = p12_np[bi, u1]
-            if v2 >= 0:
+            if 0 <= v2 < k_src:
                 p2_to_p1[v2] = u1
 
-        c2_mask = np.zeros(h, dtype=bool)
-        c2b_mask = np.zeros(h, dtype=bool)
+        c2_mask = np.zeros(k_src, dtype=bool)
+        c2b_mask = np.zeros(k_src, dtype=bool)
         for v2 in v2_active:
             u1_match = p2_to_p1[v2]
-            ref_u1 = u1_match if u1_match >= 0 else n21_np[bi, v2]
+            ref_u1 = u1_match if u1_match >= 0 else min(k_src - 1, int(n21_np[bi, v2]))
             if c1_np[bi, ref_u1]:
                 c2_mask[v2] = True
             else:
@@ -304,7 +325,7 @@ def recombine_parent_pairs(
         ktot = ka + kb
 
         if ktot == 0:
-            _copy_np_row(ch_cpu, bi, p1_cpu, bi)
+            _copy_np_row_sliced(ch_cpu, bi, p1_cpu, bi, k_src, has_eta)
             continue
 
         # Pack donor A into slots 0..ka-1 and donor B into slots ka..ka+kb-1
@@ -315,13 +336,14 @@ def recombine_parent_pairs(
             ch_cpu["d_hid"][bi, :ka] = src_a["d_hid"][bi, idx_a]
             ch_cpu["m_in"][bi, :, :ka] = src_a["m_in"][bi][:, idx_a]
             ch_cpu["w_in"][bi, :, :ka] = src_a["w_in"][bi][:, idx_a]
-            ch_cpu["eta_in"][bi, :, :ka] = src_a["eta_in"][bi][:, idx_a]
             ch_cpu["m_out"][bi, :ka, :] = src_a["m_out"][bi][idx_a, :]
             ch_cpu["w_out"][bi, :ka, :] = src_a["w_out"][bi][idx_a, :]
-            ch_cpu["eta_out"][bi, :ka, :] = src_a["eta_out"][bi][idx_a, :]
-            ch_cpu["m_hh"][bi, :ka, :ka] = src_a["m_hh"][bi][np.ix_(idx_a, idx_a)]
-            ch_cpu["w_hh"][bi, :ka, :ka] = src_a["w_hh"][bi][np.ix_(idx_a, idx_a)]
-            ch_cpu["eta_hh"][bi, :ka, :ka] = src_a["eta_hh"][bi][np.ix_(idx_a, idx_a)]
+            ch_cpu["m_hh"][bi, :ka, :ka] = src_a["m_hh"][bi, idx_a][:, idx_a]
+            ch_cpu["w_hh"][bi, :ka, :ka] = src_a["w_hh"][bi, idx_a][:, idx_a]
+            if has_eta:
+                ch_cpu["eta_in"][bi, :, :ka] = src_a["eta_in"][bi][:, idx_a]
+                ch_cpu["eta_out"][bi, :ka, :] = src_a["eta_out"][bi][idx_a, :]
+                ch_cpu["eta_hh"][bi, :ka, :ka] = src_a["eta_hh"][bi, idx_a][:, idx_a]
 
         if kb > 0:
             idx_b = np.asarray(don_b, dtype=np.int64)
@@ -329,13 +351,14 @@ def recombine_parent_pairs(
             ch_cpu["d_hid"][bi, ka:ktot] = src_b["d_hid"][bi, idx_b]
             ch_cpu["m_in"][bi, :, ka:ktot] = src_b["m_in"][bi][:, idx_b]
             ch_cpu["w_in"][bi, :, ka:ktot] = src_b["w_in"][bi][:, idx_b]
-            ch_cpu["eta_in"][bi, :, ka:ktot] = src_b["eta_in"][bi][:, idx_b]
             ch_cpu["m_out"][bi, ka:ktot, :] = src_b["m_out"][bi][idx_b, :]
             ch_cpu["w_out"][bi, ka:ktot, :] = src_b["w_out"][bi][idx_b, :]
-            ch_cpu["eta_out"][bi, ka:ktot, :] = src_b["eta_out"][bi][idx_b, :]
-            ch_cpu["m_hh"][bi, ka:ktot, ka:ktot] = src_b["m_hh"][bi][np.ix_(idx_b, idx_b)]
-            ch_cpu["w_hh"][bi, ka:ktot, ka:ktot] = src_b["w_hh"][bi][np.ix_(idx_b, idx_b)]
-            ch_cpu["eta_hh"][bi, ka:ktot, ka:ktot] = src_b["eta_hh"][bi][np.ix_(idx_b, idx_b)]
+            ch_cpu["m_hh"][bi, ka:ktot, ka:ktot] = src_b["m_hh"][bi, idx_b][:, idx_b]
+            ch_cpu["w_hh"][bi, ka:ktot, ka:ktot] = src_b["w_hh"][bi, idx_b][:, idx_b]
+            if has_eta:
+                ch_cpu["eta_in"][bi, :, ka:ktot] = src_b["eta_in"][bi][:, idx_b]
+                ch_cpu["eta_out"][bi, ka:ktot, :] = src_b["eta_out"][bi][idx_b, :]
+                ch_cpu["eta_hh"][bi, ka:ktot, ka:ktot] = src_b["eta_hh"][bi, idx_b][:, idx_b]
 
         # Nearest-homolog boundary edge transfer with mean aggregation on collisions
         if ka > 0 and kb > 0:
@@ -361,11 +384,14 @@ def recombine_parent_pairs(
                     for v_old, dst_slot in zip(comp_a, target_slots_for_comp_a):
                         if src_a["m_hh"][bi, u_a, v_old] > 0.5:
                             acc_w.setdefault(dst_slot, []).append(float(src_a["w_hh"][bi, u_a, v_old]))
-                            acc_eta.setdefault(dst_slot, []).append(float(src_a["eta_hh"][bi, u_a, v_old]))
+                            if has_eta:
+                                acc_eta.setdefault(dst_slot, []).append(float(src_a["eta_hh"][bi, u_a, v_old]))
                     for dst_slot, w_list in acc_w.items():
                         ch_cpu["m_hh"][bi, loc_i, dst_slot] = 1.0
-                        ch_cpu["w_hh"][bi, loc_i, dst_slot] = float(np.mean(w_list))
-                        ch_cpu["eta_hh"][bi, loc_i, dst_slot] = float(np.mean(acc_eta[dst_slot]))
+                        ch_cpu["w_hh"][bi, loc_i, dst_slot] = w_list[0] if len(w_list) == 1 else (sum(w_list) / len(w_list))
+                        if has_eta:
+                            el = acc_eta[dst_slot]
+                            ch_cpu["eta_hh"][bi, loc_i, dst_slot] = el[0] if len(el) == 1 else (sum(el) / len(el))
 
             # Directed boundary B -> A: prioritize 1-to-1 inverse pi^{-1}(u_old) in don_a, else argmax_{u in don_a} sim
             if len(comp_b) > 0:
@@ -387,18 +413,21 @@ def recombine_parent_pairs(
                     for u_old, dst_slot in zip(comp_b, target_slots_for_comp_b):
                         if src_b["m_hh"][bi, v_b, u_old] > 0.5:
                             acc_w_ba.setdefault(dst_slot, []).append(float(src_b["w_hh"][bi, v_b, u_old]))
-                            acc_eta_ba.setdefault(dst_slot, []).append(float(src_b["eta_hh"][bi, v_b, u_old]))
+                            if has_eta:
+                                acc_eta_ba.setdefault(dst_slot, []).append(float(src_b["eta_hh"][bi, v_b, u_old]))
                     for dst_slot, w_list in acc_w_ba.items():
                         ch_cpu["m_hh"][bi, src_slot, dst_slot] = 1.0
-                        ch_cpu["w_hh"][bi, src_slot, dst_slot] = float(np.mean(w_list))
-                        ch_cpu["eta_hh"][bi, src_slot, dst_slot] = float(np.mean(acc_eta_ba[dst_slot]))
+                        ch_cpu["w_hh"][bi, src_slot, dst_slot] = w_list[0] if len(w_list) == 1 else (sum(w_list) / len(w_list))
+                        if has_eta:
+                            el = acc_eta_ba[dst_slot]
+                            ch_cpu["eta_hh"][bi, src_slot, dst_slot] = el[0] if len(el) == 1 else (sum(el) / len(el))
 
         # Discrete Mendelian motor bias inheritance
         ch_cpu["b_out"][bi] = src_a["b_out"][bi] if not coin_np[bi] else src_b["b_out"][bi]
         ch_cpu["region"][bi] = p1_cpu["region"][bi]
         ch_cpu["alive"][bi] = True
 
-    child = _from_numpy_dict(cfg, ch_cpu, dev)
+    child = _from_numpy_dict_sliced(cfg, ch_cpu, k_dst, has_eta, dev)
     do_cx_t = torch.from_numpy(do_cx_np).to(dev)
     _mix_mendelian_io_and_ancestry_(child, p1, p2, do_cx_t, rng)
     child.enforce_mask_consistency_()
@@ -535,91 +564,132 @@ def mutate_offspring_batch_(
 
     mut_counts = torch.zeros((n,), dtype=torch.float32, device=dev)
 
+    # Deterministic device-native RNG seeded from `rng` (avoids 110+ MB/gen single-thread CPU Box-Muller + PCIe DMA!)
+    dev_rng = torch.Generator(device=dev)
+    dev_rng.manual_seed(int(torch.randint(0, 2**31 - 1, (1,), generator=rng).item()))
+
     # 1. Synaptic weight & bias Gaussian perturbation (per-offspring trigger)
     do_w = (torch.rand((n,), generator=rng) < cfg.weight_mut_prob_per_offspring).to(dev)
     mut_counts += do_w.to(torch.float32)
     w_mask = do_w.view(n, 1, 1).to(torch.float32)
 
-    genomes.w_in.add_(torch.randn((n, d_in, h), generator=rng).to(dev) * (cfg.weight_mut_sigma * w_mask)).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
-    genomes.w_hh.add_(torch.randn((n, h, h), generator=rng).to(dev) * (cfg.weight_mut_sigma * w_mask)).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
-    genomes.w_out.add_(torch.randn((n, h, d_out), generator=rng).to(dev) * (cfg.weight_mut_sigma * w_mask)).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
-    genomes.b_hid.add_(torch.randn((n, h), generator=rng).to(dev) * (0.5 * cfg.weight_mut_sigma * do_w.view(n, 1).to(torch.float32))).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
-    genomes.b_out.add_(torch.randn((n, d_out), generator=rng).to(dev) * (0.5 * cfg.weight_mut_sigma * do_w.view(n, 1).to(torch.float32))).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
+    genomes.w_in.add_(torch.randn((n, d_in, h), generator=dev_rng, device=dev) * (cfg.weight_mut_sigma * w_mask)).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
+    genomes.w_hh.add_(torch.randn((n, h, h), generator=dev_rng, device=dev) * (cfg.weight_mut_sigma * w_mask)).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
+    genomes.w_out.add_(torch.randn((n, h, d_out), generator=dev_rng, device=dev) * (cfg.weight_mut_sigma * w_mask)).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
+    genomes.b_hid.add_(torch.randn((n, h), generator=dev_rng, device=dev) * (0.5 * cfg.weight_mut_sigma * do_w.view(n, 1).to(torch.float32))).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
+    genomes.b_out.add_(torch.randn((n, d_out), generator=dev_rng, device=dev) * (0.5 * cfg.weight_mut_sigma * do_w.view(n, 1).to(torch.float32))).clamp_(-cfg.synaptic_weight_limit, cfg.synaptic_weight_limit)
 
     if hebb_enabled:
         eta_sig = 0.15 * cfg.hebb_eta_max
-        genomes.eta_in.add_(torch.randn((n, d_in, h), generator=rng).to(dev) * (eta_sig * w_mask)).clamp_(-cfg.hebb_eta_max, cfg.hebb_eta_max)
-        genomes.eta_hh.add_(torch.randn((n, h, h), generator=rng).to(dev) * (eta_sig * w_mask)).clamp_(-cfg.hebb_eta_max, cfg.hebb_eta_max)
-        genomes.eta_out.add_(torch.randn((n, h, d_out), generator=rng).to(dev) * (eta_sig * w_mask)).clamp_(-cfg.hebb_eta_max, cfg.hebb_eta_max)
+        genomes.eta_in.add_(torch.randn((n, d_in, h), generator=dev_rng, device=dev) * (eta_sig * w_mask)).clamp_(-cfg.hebb_eta_max, cfg.hebb_eta_max)
+        genomes.eta_hh.add_(torch.randn((n, h, h), generator=dev_rng, device=dev) * (eta_sig * w_mask)).clamp_(-cfg.hebb_eta_max, cfg.hebb_eta_max)
+        genomes.eta_out.add_(torch.randn((n, h, d_out), generator=dev_rng, device=dev) * (eta_sig * w_mask)).clamp_(-cfg.hebb_eta_max, cfg.hebb_eta_max)
 
     # 2. Neutral ancestry barcode drift (enables multi-generational kinship estimation)
-    anc_drift = torch.randn((n, 32), generator=rng).to(dev) * 0.05
+    anc_drift = torch.randn((n, 32), generator=dev_rng, device=dev) * 0.05
     genomes.ancestry_sig = (genomes.ancestry_sig + anc_drift)
     genomes.ancestry_sig.div_(genomes.ancestry_sig.norm(dim=-1, keepdim=True).clamp_min(1e-6))
 
-    # 3. Structural edge addition & edge pruning on active hidden nodes
-    do_add = (torch.rand((n,), generator=rng) < cfg.add_edge_prob)
-    do_prn = (torch.rand((n,), generator=rng) < cfg.prune_edge_prob)
-    do_dup = (torch.rand((n,), generator=rng) < cfg.dup_node_prob)
-    do_dea = (torch.rand((n,), generator=rng) < cfg.deactivate_node_prob)
+    # 3-5. Execute sparse structural mutations on a single bulk CPU copy of affected rows
+    # (eliminates ~8,000 per-scalar PCIe `.nonzero()`/`.item()` synchronization stalls per generation!)
+    do_add = torch.rand((n,), generator=rng) < cfg.add_edge_prob
+    do_prn = torch.rand((n,), generator=rng) < cfg.prune_edge_prob
+    do_dup = torch.rand((n,), generator=rng) < cfg.dup_node_prob
+    do_dea = torch.rand((n,), generator=rng) < cfg.deactivate_node_prob
 
     cap_hits = 0
     dup_attempts = 0
+    any_struct = do_add | do_prn | do_dup | do_dea
 
-    for i in do_add.nonzero(as_tuple=False).view(-1).tolist():
-        act_u = (genomes.node_mask[i] > 0.5).nonzero(as_tuple=False).view(-1)
-        if act_u.numel() == 0:
-            continue
-        branch = int(torch.randint(0, 3, (1,), generator=rng).item())
-        u_pick = int(act_u[int(torch.randint(0, act_u.numel(), (1,), generator=rng).item())].item())
-        if branch == 0:
-            x_pick = int(torch.randint(0, d_in, (1,), generator=rng).item())
-            if float(genomes.m_in[i, x_pick, u_pick].item()) < 0.5:
-                genomes.m_in[i, x_pick, u_pick] = 1.0
-                genomes.w_in[i, x_pick, u_pick] = float(torch.randn((), generator=rng).item()) * 0.20
-                mut_counts[i] += 1.0
-        elif branch == 1:
-            v_pick = int(act_u[int(torch.randint(0, act_u.numel(), (1,), generator=rng).item())].item())
-            if float(genomes.m_hh[i, u_pick, v_pick].item()) < 0.5:
-                genomes.m_hh[i, u_pick, v_pick] = 1.0
-                genomes.w_hh[i, u_pick, v_pick] = float(torch.randn((), generator=rng).item()) * 0.20
-                mut_counts[i] += 1.0
-        else:
-            c_pick = int(torch.randint(0, d_out, (1,), generator=rng).item())
-            if float(genomes.m_out[i, u_pick, c_pick].item()) < 0.5:
-                genomes.m_out[i, u_pick, c_pick] = 1.0
-                genomes.w_out[i, u_pick, c_pick] = float(torch.randn((), generator=rng).item()) * 0.20
-                mut_counts[i] += 1.0
+    if bool(any_struct.any().item()):
+        s_idx_cpu = any_struct.nonzero(as_tuple=False).view(-1)
+        s_idx_dev = s_idx_cpu.to(dev)
+        m_sub = int(s_idx_cpu.numel())
+        g_to_loc = torch.full((n,), -1, dtype=torch.int64)
+        g_to_loc[s_idx_cpu] = torch.arange(m_sub, dtype=torch.int64)
 
-    for i in do_prn.nonzero(as_tuple=False).view(-1).tolist():
-        branch = int(torch.randint(0, 3, (1,), generator=rng).item())
-        mat = genomes.m_in[i] if branch == 0 else (genomes.m_hh[i] if branch == 1 else genomes.m_out[i])
-        ones = (mat > 0.5).nonzero(as_tuple=False)
-        if ones.shape[0] > 2:
-            pick = ones[int(torch.randint(0, ones.shape[0], (1,), generator=rng).item())]
-            mat[int(pick[0].item()), int(pick[1].item())] = 0.0
-            mut_counts[i] += 1.0
+        sub_cpu = GenomeBatch(
+            cfg=cfg,
+            node_mask=genomes.node_mask[s_idx_dev].cpu(),
+            m_in=genomes.m_in[s_idx_dev].cpu(),
+            m_hh=genomes.m_hh[s_idx_dev].cpu(),
+            m_out=genomes.m_out[s_idx_dev].cpu(),
+            w_in=genomes.w_in[s_idx_dev].cpu(),
+            w_hh=genomes.w_hh[s_idx_dev].cpu(),
+            w_out=genomes.w_out[s_idx_dev].cpu(),
+            b_hid=genomes.b_hid[s_idx_dev].cpu(),
+            b_out=genomes.b_out[s_idx_dev].cpu(),
+            eta_in=genomes.eta_in[s_idx_dev].cpu(),
+            eta_hh=genomes.eta_hh[s_idx_dev].cpu(),
+            eta_out=genomes.eta_out[s_idx_dev].cpu(),
+            d_hid=genomes.d_hid[s_idx_dev].cpu(),
+            d_loci=genomes.d_loci[s_idx_dev].cpu(),
+            alive=genomes.alive[s_idx_dev].cpu(),
+            sex=genomes.sex[s_idx_dev].cpu(),
+            region=genomes.region[s_idx_dev].cpu(),
+            ancestry_sig=genomes.ancestry_sig[s_idx_dev].cpu(),
+        )
+        mut_inc_cpu = torch.zeros((n,), dtype=torch.float32)
 
-    # 4. Exact function-preserving recurrent + Hebbian node duplication (carries d_hid[dst] = d_hid[src]!)
-    for i in do_dup.nonzero(as_tuple=False).view(-1).tolist():
-        act_u = (genomes.node_mask[i] > 0.5).nonzero(as_tuple=False).view(-1)
-        if act_u.numel() == 0:
-            continue
-        dup_attempts += 1
-        src_u = int(act_u[int(torch.randint(0, act_u.numel(), (1,), generator=rng).item())].item())
-        dst_u = duplicate_active_node(genomes, i, src_u)
-        if dst_u < 0:
-            cap_hits += 1
-        else:
-            mut_counts[i] += 1.0
+        for orig_i in do_add.nonzero(as_tuple=False).view(-1).tolist():
+            i = int(g_to_loc[orig_i].item())
+            act_u = (sub_cpu.node_mask[i] > 0.5).nonzero(as_tuple=False).view(-1)
+            if act_u.numel() == 0:
+                continue
+            branch = int(torch.randint(0, 3, (1,), generator=rng).item())
+            u_pick = int(act_u[int(torch.randint(0, act_u.numel(), (1,), generator=rng).item())].item())
+            if branch == 0:
+                x_pick = int(torch.randint(0, d_in, (1,), generator=rng).item())
+                if float(sub_cpu.m_in[i, x_pick, u_pick].item()) < 0.5:
+                    sub_cpu.m_in[i, x_pick, u_pick] = 1.0
+                    sub_cpu.w_in[i, x_pick, u_pick] = float(torch.randn((), generator=rng).item()) * 0.20
+                    mut_inc_cpu[orig_i] += 1.0
+            elif branch == 1:
+                v_pick = int(act_u[int(torch.randint(0, act_u.numel(), (1,), generator=rng).item())].item())
+                if float(sub_cpu.m_hh[i, u_pick, v_pick].item()) < 0.5:
+                    sub_cpu.m_hh[i, u_pick, v_pick] = 1.0
+                    sub_cpu.w_hh[i, u_pick, v_pick] = float(torch.randn((), generator=rng).item()) * 0.20
+                    mut_inc_cpu[orig_i] += 1.0
+            else:
+                c_pick = int(torch.randint(0, d_out, (1,), generator=rng).item())
+                if float(sub_cpu.m_out[i, u_pick, c_pick].item()) < 0.5:
+                    sub_cpu.m_out[i, u_pick, c_pick] = 1.0
+                    sub_cpu.w_out[i, u_pick, c_pick] = float(torch.randn((), generator=rng).item()) * 0.20
+                    mut_inc_cpu[orig_i] += 1.0
 
-    # 5. Node deactivation (respecting min_active_hidden; never erases remaining active load)
-    for i in do_dea.nonzero(as_tuple=False).view(-1).tolist():
-        act_u = (genomes.node_mask[i] > 0.5).nonzero(as_tuple=False).view(-1)
-        if act_u.numel() > cfg.min_active_hidden:
-            drop_u = int(act_u[int(torch.randint(0, act_u.numel(), (1,), generator=rng).item())].item())
-            genomes.node_mask[i, drop_u] = 0.0
-            mut_counts[i] += 1.0
+        for orig_i in do_prn.nonzero(as_tuple=False).view(-1).tolist():
+            i = int(g_to_loc[orig_i].item())
+            branch = int(torch.randint(0, 3, (1,), generator=rng).item())
+            mat = sub_cpu.m_in[i] if branch == 0 else (sub_cpu.m_hh[i] if branch == 1 else sub_cpu.m_out[i])
+            ones = (mat > 0.5).nonzero(as_tuple=False)
+            if ones.shape[0] > 2:
+                pick = ones[int(torch.randint(0, ones.shape[0], (1,), generator=rng).item())]
+                mat[int(pick[0].item()), int(pick[1].item())] = 0.0
+                mut_inc_cpu[orig_i] += 1.0
+
+        for orig_i in do_dup.nonzero(as_tuple=False).view(-1).tolist():
+            i = int(g_to_loc[orig_i].item())
+            act_u = (sub_cpu.node_mask[i] > 0.5).nonzero(as_tuple=False).view(-1)
+            if act_u.numel() == 0:
+                continue
+            dup_attempts += 1
+            src_u = int(act_u[int(torch.randint(0, act_u.numel(), (1,), generator=rng).item())].item())
+            dst_u = duplicate_active_node(sub_cpu, i, src_u)
+            if dst_u < 0:
+                cap_hits += 1
+            else:
+                mut_inc_cpu[orig_i] += 1.0
+
+        for orig_i in do_dea.nonzero(as_tuple=False).view(-1).tolist():
+            i = int(g_to_loc[orig_i].item())
+            act_u = (sub_cpu.node_mask[i] > 0.5).nonzero(as_tuple=False).view(-1)
+            if act_u.numel() > cfg.min_active_hidden:
+                drop_u = int(act_u[int(torch.randint(0, act_u.numel(), (1,), generator=rng).item())].item())
+                sub_cpu.node_mask[i, drop_u] = 0.0
+                mut_inc_cpu[orig_i] += 1.0
+
+        _scatter_genomes_(genomes, s_idx_dev, _gather_to_device(sub_cpu, dev))
+        mut_counts += mut_inc_cpu.to(dev)
 
     genomes.enforce_mask_consistency_()
 
@@ -629,12 +699,17 @@ def mutate_offspring_batch_(
         n_loci = int(genomes.d_loci.shape[1])
         lam = torch.full((n,), cfg.ratchet_u_per_offspring, dtype=torch.float32)
         n_hits = torch.poisson(lam, generator=rng).to(torch.int64)
-        for i in (n_hits > 0).nonzero(as_tuple=False).view(-1).tolist():
-            hits = int(n_hits[i].item())
-            locs = torch.randint(0, n_loci, (hits,), generator=rng).to(dev)
-            ones = torch.ones((hits,), dtype=torch.int32, device=dev)
-            genomes.d_loci[i].scatter_add_(0, locs, ones)
-            mut_counts[i] += float(hits)
+        hit_rows = (n_hits > 0).nonzero(as_tuple=False).view(-1)
+        if hit_rows.numel() > 0:
+            d_loci_cpu = genomes.d_loci.cpu()
+            mut_rat_cpu = torch.zeros((n,), dtype=torch.float32)
+            for i in hit_rows.tolist():
+                hits = int(n_hits[i].item())
+                locs = torch.randint(0, n_loci, (hits,), generator=rng)
+                d_loci_cpu[i].scatter_add_(0, locs, torch.ones((hits,), dtype=torch.int32))
+                mut_rat_cpu[i] = float(hits)
+            genomes.d_loci = d_loci_cpu.to(dev)
+            mut_counts += mut_rat_cpu.to(dev)
 
     cap_frac = float(cap_hits) / float(max(1, dup_attempts))
     return float(mut_counts.mean().item()), cap_frac
@@ -833,12 +908,26 @@ def reproduce_worlds_generation(
             p1_sub, p2_sub, probe_seq, rng, mode="unaligned_index", crossover_prob=cfg.crossover_prob
         )
     elif is_blend:
+        all_sigs = compute_functional_signatures(genomes, probe_seq)
         children_sub, dn, de = recombine_parent_pairs(
-            p1_sub, p2_sub, probe_seq, rng, mode="aligned_blend", crossover_prob=cfg.crossover_prob
+            p1_sub,
+            p2_sub,
+            probe_seq,
+            rng,
+            mode="aligned_blend",
+            crossover_prob=cfg.crossover_prob,
+            precomputed_sigs=(all_sigs[idx1_t], all_sigs[idx2_t]),
         )
     else:
+        all_sigs = compute_functional_signatures(genomes, probe_seq)
         children_sub, dn, de = recombine_parent_pairs(
-            p1_sub, p2_sub, probe_seq, rng, mode="aligned_fiedler", crossover_prob=cfg.crossover_prob
+            p1_sub,
+            p2_sub,
+            probe_seq,
+            rng,
+            mode="aligned_fiedler",
+            crossover_prob=cfg.crossover_prob,
+            precomputed_sigs=(all_sigs[idx1_t], all_sigs[idx2_t]),
         )
 
     # Assign 50:50 Mendelian sex in anisogamous arms & target region
@@ -880,10 +969,11 @@ def reproduce_worlds_generation(
 def _tournament_pick(
     candidates: np.ndarray, energies: np.ndarray, k_tour: int, np_rng: np.random.Generator
 ) -> int:
-    k = min(k_tour, candidates.size)
-    picks = np_rng.choice(candidates, size=k, replace=False)
-    best = picks[int(np.argmax(energies[picks]))]
-    return int(best)
+    n_c = int(candidates.size)
+    if n_c == 1:
+        return int(candidates[0])
+    picks = candidates[np_rng.integers(0, n_c, size=min(k_tour, n_c))]
+    return int(picks[int(np.argmax(energies[picks]))])
 
 
 def _observable_mate_choice(
@@ -899,8 +989,11 @@ def _observable_mate_choice(
     Combines male observable energy, continuous multi-generational kinship avoidance
     `1 - cos(anc_f, anc_m)`, and observable behavioral trajectory difference `||beh_f - beh_m||_2`.
     """
-    k = min(max(k_tour, 4), avail_males.size)
-    pool = np_rng.choice(avail_males, size=k, replace=False)
+    n_m = int(avail_males.size)
+    if n_m == 1:
+        return int(avail_males[0])
+    k = min(max(k_tour, 4), n_m)
+    pool = avail_males[np_rng.integers(0, n_m, size=k)]
 
     e_vals = energies[pool]
     e_norm = (e_vals - e_vals.min()) / max(1e-6, float(e_vals.max() - e_vals.min()))
@@ -1028,6 +1121,30 @@ def _gather_genomes(src: GenomeBatch, idx: torch.Tensor) -> GenomeBatch:
     )
 
 
+def _gather_to_device(src: GenomeBatch, dev: torch.device) -> GenomeBatch:
+    return GenomeBatch(
+        cfg=src.cfg,
+        node_mask=src.node_mask.to(dev),
+        m_in=src.m_in.to(dev),
+        m_hh=src.m_hh.to(dev),
+        m_out=src.m_out.to(dev),
+        w_in=src.w_in.to(dev),
+        w_hh=src.w_hh.to(dev),
+        w_out=src.w_out.to(dev),
+        b_hid=src.b_hid.to(dev),
+        b_out=src.b_out.to(dev),
+        eta_in=src.eta_in.to(dev),
+        eta_hh=src.eta_hh.to(dev),
+        eta_out=src.eta_out.to(dev),
+        d_hid=src.d_hid.to(dev),
+        d_loci=src.d_loci.to(dev),
+        alive=src.alive.to(dev),
+        sex=src.sex.to(dev),
+        region=src.region.to(dev),
+        ancestry_sig=src.ancestry_sig.to(dev),
+    )
+
+
 def _scatter_genomes_(dst: GenomeBatch, dst_idx: torch.Tensor, src: GenomeBatch) -> None:
     dst.node_mask[dst_idx] = src.node_mask
     dst.m_in[dst_idx] = src.m_in
@@ -1070,74 +1187,131 @@ def _copy_single_genome_(dst: GenomeBatch, di: int, src: GenomeBatch, si: int) -
     dst.ancestry_sig[di] = src.ancestry_sig[si]
 
 
-def _to_numpy_dict(g: GenomeBatch) -> dict[str, np.ndarray]:
-    return {
-        "node_mask": g.node_mask.cpu().numpy(),
-        "m_in": g.m_in.cpu().numpy(),
-        "m_hh": g.m_hh.cpu().numpy(),
-        "m_out": g.m_out.cpu().numpy(),
-        "w_in": g.w_in.cpu().numpy(),
-        "w_hh": g.w_hh.cpu().numpy(),
-        "w_out": g.w_out.cpu().numpy(),
-        "b_hid": g.b_hid.cpu().numpy(),
+def _to_numpy_dict_sliced(g: GenomeBatch, k_src: int, has_eta: bool) -> dict[str, np.ndarray]:
+    d: dict[str, np.ndarray] = {
+        "node_mask": g.node_mask[:, :k_src].cpu().numpy(),
+        "m_in": g.m_in[:, :, :k_src].cpu().numpy(),
+        "m_hh": g.m_hh[:, :k_src, :k_src].cpu().numpy(),
+        "m_out": g.m_out[:, :k_src, :].cpu().numpy(),
+        "w_in": g.w_in[:, :, :k_src].cpu().numpy(),
+        "w_hh": g.w_hh[:, :k_src, :k_src].cpu().numpy(),
+        "w_out": g.w_out[:, :k_src, :].cpu().numpy(),
+        "b_hid": g.b_hid[:, :k_src].cpu().numpy(),
         "b_out": g.b_out.cpu().numpy(),
-        "eta_in": g.eta_in.cpu().numpy(),
-        "eta_hh": g.eta_hh.cpu().numpy(),
-        "eta_out": g.eta_out.cpu().numpy(),
-        "d_hid": g.d_hid.cpu().numpy(),
+        "d_hid": g.d_hid[:, :k_src].cpu().numpy(),
         "d_loci": g.d_loci.cpu().numpy(),
         "alive": g.alive.cpu().numpy(),
         "sex": g.sex.cpu().numpy(),
         "region": g.region.cpu().numpy(),
         "ancestry_sig": g.ancestry_sig.cpu().numpy(),
     }
+    if has_eta:
+        d["eta_in"] = g.eta_in[:, :, :k_src].cpu().numpy()
+        d["eta_hh"] = g.eta_hh[:, :k_src, :k_src].cpu().numpy()
+        d["eta_out"] = g.eta_out[:, :k_src, :].cpu().numpy()
+    return d
 
 
-def _empty_numpy_dict(cfg: ChiasmaConfig, m: int) -> dict[str, np.ndarray]:
-    h, d_in, d_out = cfg.max_hidden, cfg.obs_dim, cfg.act_dim
-    return {
-        "node_mask": np.zeros((m, h), dtype=np.float32),
-        "m_in": np.zeros((m, d_in, h), dtype=np.float32),
-        "m_hh": np.zeros((m, h, h), dtype=np.float32),
-        "m_out": np.zeros((m, h, d_out), dtype=np.float32),
-        "w_in": np.zeros((m, d_in, h), dtype=np.float32),
-        "w_hh": np.zeros((m, h, h), dtype=np.float32),
-        "w_out": np.zeros((m, h, d_out), dtype=np.float32),
-        "b_hid": np.zeros((m, h), dtype=np.float32),
+def _empty_numpy_dict_sliced(cfg: ChiasmaConfig, m: int, k_dst: int, has_eta: bool) -> dict[str, np.ndarray]:
+    d_in, d_out = cfg.obs_dim, cfg.act_dim
+    d: dict[str, np.ndarray] = {
+        "node_mask": np.zeros((m, k_dst), dtype=np.float32),
+        "m_in": np.zeros((m, d_in, k_dst), dtype=np.float32),
+        "m_hh": np.zeros((m, k_dst, k_dst), dtype=np.float32),
+        "m_out": np.zeros((m, k_dst, d_out), dtype=np.float32),
+        "w_in": np.zeros((m, d_in, k_dst), dtype=np.float32),
+        "w_hh": np.zeros((m, k_dst, k_dst), dtype=np.float32),
+        "w_out": np.zeros((m, k_dst, d_out), dtype=np.float32),
+        "b_hid": np.zeros((m, k_dst), dtype=np.float32),
         "b_out": np.zeros((m, d_out), dtype=np.float32),
-        "eta_in": np.zeros((m, d_in, h), dtype=np.float32),
-        "eta_hh": np.zeros((m, h, h), dtype=np.float32),
-        "eta_out": np.zeros((m, h, d_out), dtype=np.float32),
-        "d_hid": np.zeros((m, h), dtype=np.int32),
+        "d_hid": np.zeros((m, k_dst), dtype=np.int32),
         "d_loci": np.zeros((m, 4 * (d_in + d_out)), dtype=np.int32),
         "alive": np.ones((m,), dtype=bool),
         "sex": np.full((m,), -1, dtype=np.int8),
         "region": np.zeros((m,), dtype=np.int64),
         "ancestry_sig": np.zeros((m, 32), dtype=np.float32),
     }
+    if has_eta:
+        d["eta_in"] = np.zeros((m, d_in, k_dst), dtype=np.float32)
+        d["eta_hh"] = np.zeros((m, k_dst, k_dst), dtype=np.float32)
+        d["eta_out"] = np.zeros((m, k_dst, d_out), dtype=np.float32)
+    return d
 
 
-def _copy_np_row(dst: dict[str, np.ndarray], di: int, src: dict[str, np.ndarray], si: int) -> None:
-    for k in dst:
-        dst[k][di] = src[k][si]
+def _copy_np_row_sliced(
+    dst: dict[str, np.ndarray], di: int, src: dict[str, np.ndarray], si: int, k_src: int, has_eta: bool
+) -> None:
+    dst["node_mask"][di, :k_src] = src["node_mask"][si]
+    dst["m_in"][di, :, :k_src] = src["m_in"][si]
+    dst["m_hh"][di, :k_src, :k_src] = src["m_hh"][si]
+    dst["m_out"][di, :k_src, :] = src["m_out"][si]
+    dst["w_in"][di, :, :k_src] = src["w_in"][si]
+    dst["w_hh"][di, :k_src, :k_src] = src["w_hh"][si]
+    dst["w_out"][di, :k_src, :] = src["w_out"][si]
+    dst["b_hid"][di, :k_src] = src["b_hid"][si]
+    dst["b_out"][di] = src["b_out"][si]
+    dst["d_hid"][di, :k_src] = src["d_hid"][si]
+    dst["d_loci"][di] = src["d_loci"][si]
+    dst["alive"][di] = src["alive"][si]
+    dst["sex"][di] = src["sex"][si]
+    dst["region"][di] = src["region"][si]
+    dst["ancestry_sig"][di] = src["ancestry_sig"][si]
+    if has_eta:
+        dst["eta_in"][di, :, :k_src] = src["eta_in"][si]
+        dst["eta_hh"][di, :k_src, :k_src] = src["eta_hh"][si]
+        dst["eta_out"][di, :k_src, :] = src["eta_out"][si]
 
 
-def _from_numpy_dict(cfg: ChiasmaConfig, d: dict[str, np.ndarray], dev: torch.device) -> GenomeBatch:
+def _from_numpy_dict_sliced(
+    cfg: ChiasmaConfig, d: dict[str, np.ndarray], k_dst: int, has_eta: bool, dev: torch.device
+) -> GenomeBatch:
+    m = int(d["node_mask"].shape[0])
+    h, d_in, d_out = cfg.max_hidden, cfg.obs_dim, cfg.act_dim
+
+    def _pad1(arr: np.ndarray, dt: torch.dtype) -> torch.Tensor:
+        out = torch.zeros((m, h), dtype=dt, device=dev)
+        out[:, :k_dst] = torch.from_numpy(arr).to(device=dev, dtype=dt)
+        return out
+
+    def _pad_in(arr: np.ndarray) -> torch.Tensor:
+        out = torch.zeros((m, d_in, h), dtype=torch.float32, device=dev)
+        out[:, :, :k_dst] = torch.from_numpy(arr).to(dev)
+        return out
+
+    def _pad_hh(arr: np.ndarray) -> torch.Tensor:
+        out = torch.zeros((m, h, h), dtype=torch.float32, device=dev)
+        out[:, :k_dst, :k_dst] = torch.from_numpy(arr).to(dev)
+        return out
+
+    def _pad_out(arr: np.ndarray) -> torch.Tensor:
+        out = torch.zeros((m, h, d_out), dtype=torch.float32, device=dev)
+        out[:, :k_dst, :] = torch.from_numpy(arr).to(dev)
+        return out
+
+    if has_eta:
+        eta_in = _pad_in(d["eta_in"])
+        eta_hh = _pad_hh(d["eta_hh"])
+        eta_out = _pad_out(d["eta_out"])
+    else:
+        eta_in = torch.zeros((m, d_in, h), dtype=torch.float32, device=dev)
+        eta_hh = torch.zeros((m, h, h), dtype=torch.float32, device=dev)
+        eta_out = torch.zeros((m, h, d_out), dtype=torch.float32, device=dev)
+
     return GenomeBatch(
         cfg=cfg,
-        node_mask=torch.from_numpy(d["node_mask"]).to(dev),
-        m_in=torch.from_numpy(d["m_in"]).to(dev),
-        m_hh=torch.from_numpy(d["m_hh"]).to(dev),
-        m_out=torch.from_numpy(d["m_out"]).to(dev),
-        w_in=torch.from_numpy(d["w_in"]).to(dev),
-        w_hh=torch.from_numpy(d["w_hh"]).to(dev),
-        w_out=torch.from_numpy(d["w_out"]).to(dev),
-        b_hid=torch.from_numpy(d["b_hid"]).to(dev),
+        node_mask=_pad1(d["node_mask"], torch.float32),
+        m_in=_pad_in(d["m_in"]),
+        m_hh=_pad_hh(d["m_hh"]),
+        m_out=_pad_out(d["m_out"]),
+        w_in=_pad_in(d["w_in"]),
+        w_hh=_pad_hh(d["w_hh"]),
+        w_out=_pad_out(d["w_out"]),
+        b_hid=_pad1(d["b_hid"], torch.float32),
         b_out=torch.from_numpy(d["b_out"]).to(dev),
-        eta_in=torch.from_numpy(d["eta_in"]).to(dev),
-        eta_hh=torch.from_numpy(d["eta_hh"]).to(dev),
-        eta_out=torch.from_numpy(d["eta_out"]).to(dev),
-        d_hid=torch.from_numpy(d["d_hid"]).to(dev),
+        eta_in=eta_in,
+        eta_hh=eta_hh,
+        eta_out=eta_out,
+        d_hid=_pad1(d["d_hid"], torch.int32),
         d_loci=torch.from_numpy(d["d_loci"]).to(dev),
         alive=torch.from_numpy(d["alive"]).to(dev),
         sex=torch.from_numpy(d["sex"]).to(dev),

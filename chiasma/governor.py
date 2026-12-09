@@ -55,11 +55,11 @@ GOVERNOR_PROFILES: dict[str, GovernorProfile] = {
     ),
     "balanced_overnight": GovernorProfile(
         name="balanced_overnight",
-        cpu_threads=6,              # Leaves 10 of 16 CPU threads free
-        below_normal_priority=True,
-        max_vram_fraction=0.60,
+        cpu_threads=6,              # Leaves 10 of 16 CPU threads free without Windows EcoQoS E-core parking
+        below_normal_priority=False,
+        max_vram_fraction=0.90,     # 3.60 GiB cap covers 50-world crossover peak while reserving OS DWM buffer
         pace_every_gens=10,
-        base_yield_ms=70.0,
+        base_yield_ms=60.0,
         soft_temp_c=78,
         hard_temp_c=82,
         resume_temp_c=73,

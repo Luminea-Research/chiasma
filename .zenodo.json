@@ -1,7 +1,7 @@
 {
   "title": "Project Chiasma (V4) — Executable Preregistration: Subgraph Recombination, Clonal Interference, and Mutational Load in Variable-Topology Neural Agents",
   "upload_type": "software",
-  "description": "Publicly timestamped executable preregistration (v0.1.0-preregistration) for Project Chiasma (V4), locking all neural topology operators, variable-N Beverton-Holt demographic dynamics, 17 experimental arms, blind clonal calibration parameters, SHA-256 source checksums, and the deterministic 6-row Intersection-Union Truth-Table statistical evaluation script prior to executing any of the 50 holdout worlds (seeds 90,001-90,050).",
+  "description": "Publicly timestamped executable preregistration (v0.1.1-preregistration technical compute amendment under Concept DOI 10.5281/zenodo.25014818, registered prior to executing any E1/E2 holdout arm A03-A17) for Project Chiasma (V4), locking all neural topology operators, variable-N Beverton-Holt demographic dynamics, 17 experimental arms, blind clonal calibration parameters, SHA-256 source checksums, and the deterministic 6-row Intersection-Union Truth-Table statistical evaluation script.",
   "creators": [
     {
       "name": "Schweizer, Martin",
