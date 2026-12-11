@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 410" width="100%" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans SC, Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="1060" height="410" fill="#ffffff"/>
+  <text x="530" y="26" text-anchor="middle" font-size="14.2" font-weight="700" fill="#0f172a">Abbildung 1 · Project Chiasma (V4): Variables rekurrentes Substrat, Rekombinationsoperatoren &amp; Versuchsplan</text>
+  <text x="530" y="46" text-anchor="middle" font-size="11.4" fill="#475569">Ausführbare Präregistrierung DOI 10.5281/zenodo.25025145 · 17 Arme × 50 Holdout-Welten (90.001–90.050) × 3.000 Generationen</text>
+  <rect data-card="1" x="16" y="62" width="334" height="196" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.4"/>
+  <text x="28" y="85" font-size="12.0" font-weight="700" fill="#0f766e">A. Rekurrentes neuronales Substrat (N_hid ≤ 64)</text>
+  <text x="28" y="110" font-size="10.2" fill="#1e293b">• Unverzerrte Sensorik: obs_dim = 14 egozentrische Kanäle</text>
+  <text x="28" y="134" font-size="10.2" fill="#1e293b">• Motorik: act_dim = 2 (Vortrieb, Drehgeschwindigkeit)</text>
+  <text x="28" y="158" font-size="10.2" fill="#1e293b">• Aktiver Teilgraph |V| ∈ [2, 64], Gewichtsgrenze |w| ≤ 2,50</text>
+  <text x="28" y="182" font-size="10.2" fill="#1e293b">• Exakte Duplikationsinvarianz: max Δy &lt; 10⁻⁶ (32 Schritte)</text>
+  <text x="28" y="206" font-size="10.2" fill="#1e293b">• L = 64 Mendelsche I/O-Untereinheiten (μ_back ≡ 0)</text>
+  <text x="28" y="230" font-size="10.2" fill="#1e293b">• Optionale 3-Faktor-Hebb-Plastizität (Zerfall γ_w = 0,92)</text>
+  <rect data-card="1" x="363" y="62" width="334" height="196" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/>
+  <text x="375" y="85" font-size="12.0" font-weight="700" fill="#1d4ed8">B. Isolierte Rekombinations- &amp; Kontrolloperatoren</text>
+  <text x="375" y="110" font-size="10.2" fill="#1e293b">• Klonal (A01, A03, A06, A08, A16): 1 Elternteil + Mutation</text>
+  <text x="375" y="134" font-size="10.2" fill="#1e293b">• Fiedler-Teilgraphenschnitt (A02, A04, A07, A09, A14, A17):</text>
+  <text x="375" y="158" font-size="10.2" fill="#1e293b">  Spektralschnitt ψ₂ + 1:1-Funktionszuordnung π</text>
+  <text x="375" y="182" font-size="10.2" fill="#1e293b">• Headless-Chicken (A05): dichte-/skalengleiches Zufallsnetz</text>
+  <text x="375" y="206" font-size="10.2" fill="#1e293b">• Unzugeordneter Schnitt (A10): Indexschnitt ohne π</text>
+  <text x="375" y="230" font-size="10.2" fill="#1e293b">• Homologe Mittelung (A11): 50:50-Gewichtsinterpolation</text>
+  <rect data-card="1" x="710" y="62" width="334" height="196" rx="8" fill="#fefce8" stroke="#a16207" stroke-width="1.4"/>
+  <text x="722" y="85" font-size="12.0" font-weight="700" fill="#a16207">C. Demografie, Common-Garden-Test &amp; Entscheidung</text>
+  <text x="722" y="110" font-size="10.2" fill="#1e293b">• Variable Beverton–Holt-Dichte N_w ∈ [0, 128] (4 × 32)</text>
+  <text x="722" y="134" font-size="10.2" fill="#1e293b">• Einheitlich k_tour = 3, max. 6 Kinder, Migration m = 0,06</text>
+  <text x="722" y="158" font-size="10.2" fill="#1e293b">• Primärendpunkt Y_CG: Einzelagenten-Test (12 Episoden,</text>
+  <text x="722" y="182" font-size="10.2" fill="#1e293b">  480 Ticks, ΔW_fast = 0, inkl. Knoten-/Kantenkosten)</text>
+  <text x="722" y="206" font-size="10.2" fill="#1e293b">• Gatekeeper P1 (Fisher–Muller) &amp; P2 (Irrev. Last):</text>
+  <text x="722" y="230" font-size="10.2" fill="#1e293b">  Intersection-Union-Wilcoxon + 6-Zeilen-Wahrheitstabelle</text>
+  <rect data-card="1" x="16" y="274" width="1028" height="122" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.3"/>
+  <text x="30" y="297" font-size="12.2" font-weight="700" fill="#0f172a">Kausale Faktorzerlegung über drei präregistrierte Habitate (Klonale Pilotkalibrierung auf 10.001–10.012)</text>
+  <circle cx="35" cy="319" r="4" fill="#334155"/>
+  <text x="46" y="323" font-size="11.0" fill="#1e293b">E0 Glatte Kontrollwelt (A01–A02): Unimodale Futtersuche, DiD-Referenz &amp; TOST-Äquivalenztest (±0,0212)</text>
+  <circle cx="35" cy="346" r="4" fill="#0f766e"/>
+  <text x="46" y="350" font-size="11.0" fill="#1e293b">E1 Sympatrische Mehr-Aufgaben &amp; Last (A03–A05, A08–A09): Nominelles Γ_DF = 35,82 &amp; L = 64 Defektlast</text>
+  <circle cx="35" cy="373" r="4" fill="#1d4ed8"/>
+  <text x="46" y="377" font-size="11.0" fill="#1e293b">E2 Vier-Biom-Habitat (A06–A07, A10–A17): Operatoren (H3a), Partnerwahl (H3b), 2× Männchenkosten (H3c), Hebb (H4)</text>
+</svg>

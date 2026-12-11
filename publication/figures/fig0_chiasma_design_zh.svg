@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 410" width="100%" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans SC, Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="1060" height="410" fill="#ffffff"/>
+  <text x="530" y="26" text-anchor="middle" font-size="14.2" font-weight="700" fill="#0f172a">图 1 · Project Chiasma (V4)：可变拓扑循环神经网络基质、重组算子与预注册实验设计</text>
+  <text x="530" y="46" text-anchor="middle" font-size="11.4" fill="#475569">可执行预注册 DOI 10.5281/zenodo.25025145 · 17 个实验组 × 50 个保留测试世界 (90,001–90,050) × 3,000 代演化</text>
+  <rect data-card="1" x="16" y="62" width="334" height="196" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.4"/>
+  <text x="28" y="85" font-size="12.0" font-weight="700" fill="#0f766e">A. 可变拓扑循环神经网络基质 (N_hid ≤ 64)</text>
+  <text x="28" y="110" font-size="10.2" fill="#1e293b">• 无畸变标准感觉输入：obs_dim = 14 个自我中心通道</text>
+  <text x="28" y="134" font-size="10.2" fill="#1e293b">• 运动输出：act_dim = 2（前进推力与转向角速度）</text>
+  <text x="28" y="158" font-size="10.2" fill="#1e293b">• 稀疏激活子图 |V| ∈ [2, 64]，突触电导上限 |w| ≤ 2.50</text>
+  <text x="28" y="182" font-size="10.2" fill="#1e293b">• 节点复制严格功能不变性：32 步内 max Δy &lt; 10⁻⁶</text>
+  <text x="28" y="206" font-size="10.2" fill="#1e293b">• L = 64 个孟德尔输入/输出转导亚基（剪枝下 μ_back ≡ 0）</text>
+  <text x="28" y="230" font-size="10.2" fill="#1e293b">• 可选三因子局部赫布快速权重可塑性（衰减率 γ_w = 0.92）</text>
+  <rect data-card="1" x="363" y="62" width="334" height="196" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/>
+  <text x="375" y="85" font-size="12.0" font-weight="700" fill="#1d4ed8">B. 因果解耦的遗传重组与对照算子</text>
+  <text x="375" y="110" font-size="10.2" fill="#1e293b">• 克隆演化 (A01, A03, A06, A08, A16)：单亲遗传 + 同分布突变</text>
+  <text x="375" y="134" font-size="10.2" fill="#1e293b">• 功能匹配 Fiedler 子图交换 (A02, A04, A07, A09, A14, A17)：</text>
+  <text x="375" y="158" font-size="10.2" fill="#1e293b">  单亲谱分割 ψ₂ + 一对一功能特征映射 π</text>
+  <text x="375" y="182" font-size="10.2" fill="#1e293b">• Headless-Chicken 对照 (A05)：同拓扑同尺度随机供体图</text>
+  <text x="375" y="206" font-size="10.2" fill="#1e293b">• 未对齐子图交换 (A10)：无功能映射 π 的索引切割</text>
+  <text x="375" y="230" font-size="10.2" fill="#1e293b">• 同源权重插值 (A11)：功能匹配后的 50:50 权重均值</text>
+  <rect data-card="1" x="710" y="62" width="334" height="196" rx="8" fill="#fefce8" stroke="#a16207" stroke-width="1.4"/>
+  <text x="722" y="85" font-size="12.0" font-weight="700" fill="#a16207">C. 动态人口统计、同园测定与六行判定表</text>
+  <text x="722" y="110" font-size="10.2" fill="#1e293b">• 动态 Beverton–Holt 种群容量 N_w ∈ [0, 128]（4 区 × 32）</text>
+  <text x="722" y="134" font-size="10.2" fill="#1e293b">• 统一锦标赛 k_tour = 3、单亲上限 ≤ 6 子代、迁移率 m = 0.06</text>
+  <text x="722" y="158" font-size="10.2" fill="#1e293b">• 主终点 Y_CG：单焦点隔离同园测定（12 场景共 480 步，</text>
+  <text x="722" y="182" font-size="10.2" fill="#1e293b">  冻结快速权重 ΔW_fast = 0，计入节点与突触维持能耗）</text>
+  <text x="722" y="206" font-size="10.2" fill="#1e293b">• 主门控检验 P1（Fisher–Muller）与 P2（不可逆负荷）：</text>
+  <text x="722" y="230" font-size="10.2" fill="#1e293b">  交并集复合 Wilcoxon 检验 + 严格有序六行真值表</text>
+  <rect data-card="1" x="16" y="274" width="1028" height="122" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.3"/>
+  <text x="30" y="297" font-size="12.2" font-weight="700" fill="#0f172a">跨三个预注册生境的因果机制分解（基于试点世界 10,001–10,012 的盲态纯克隆校准）</text>
+  <circle cx="35" cy="319" r="4" fill="#334155"/>
+  <text x="46" y="323" font-size="11.0" fill="#1e293b">E0 平滑单任务对照生境 (A01–A02)：单峰趋化觅食、双重差分基准与描述性 TOST 等效检验 (±0.0212)</text>
+  <circle cx="35" cy="346" r="4" fill="#0f766e"/>
+  <text x="46" y="350" font-size="11.0" fill="#1e293b">E1 同域多任务与不可逆负荷 (A03–A05, A08–A09)：名义 Γ_DF = 35.82 与 L = 64 永久亚基不可逆负荷</text>
+  <circle cx="35" cy="373" r="4" fill="#1d4ed8"/>
+  <text x="46" y="377" font-size="11.0" fill="#1e293b">E2 四生物群落结构化生境 (A06–A07, A10–A17)：算子分解 (H3a)、择偶 (H3b)、雄性双倍代价 (H3c)、赫布同化 (H4)</text>
+</svg>

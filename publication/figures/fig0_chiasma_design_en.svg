@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 410" width="100%" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans SC, Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="1060" height="410" fill="#ffffff"/>
+  <text x="530" y="26" text-anchor="middle" font-size="14.2" font-weight="700" fill="#0f172a">Figure 1 · Project Chiasma (V4): Variable-Topology Neural Substrate, Recombination Operators &amp; Preregistered Design</text>
+  <text x="530" y="46" text-anchor="middle" font-size="11.4" fill="#475569">Executable Preregistration DOI 10.5281/zenodo.25025145 · 17 Arms × 50 Holdout Worlds (90,001–90,050) × 3,000 Generations</text>
+  <rect data-card="1" x="16" y="62" width="334" height="196" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.4"/>
+  <text x="28" y="85" font-size="12.0" font-weight="700" fill="#0f766e">A. Recurrent Neural Substrate (N_hid ≤ 64)</text>
+  <text x="28" y="110" font-size="10.2" fill="#1e293b">• Undistorted inputs: obs_dim = 14 egocentric channels</text>
+  <text x="28" y="134" font-size="10.2" fill="#1e293b">• Motor output: act_dim = 2 (forward speed, turn rate)</text>
+  <text x="28" y="158" font-size="10.2" fill="#1e293b">• Sparse active graph |V| ∈ [2, 64], |w| ≤ 2.50</text>
+  <text x="28" y="182" font-size="10.2" fill="#1e293b">• Exact duplication invariance: max Δy &lt; 10⁻⁶ (32 steps)</text>
+  <text x="28" y="206" font-size="10.2" fill="#1e293b">• L = 64 Mendelian I/O subunits (μ_back ≡ 0 under pruning)</text>
+  <text x="28" y="230" font-size="10.2" fill="#1e293b">• Optional 3-factor fast Hebbian trace (γ_w = 0.92)</text>
+  <rect data-card="1" x="363" y="62" width="334" height="196" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4"/>
+  <text x="375" y="85" font-size="12.0" font-weight="700" fill="#1d4ed8">B. Isolated Recombination &amp; Control Operators</text>
+  <text x="375" y="110" font-size="10.2" fill="#1e293b">• Clonal (A01, A03, A06, A08, A16): 1-parent + mutation</text>
+  <text x="375" y="134" font-size="10.2" fill="#1e293b">• Aligned Fiedler Cut (A02, A04, A07, A09, A14, A17):</text>
+  <text x="375" y="158" font-size="10.2" fill="#1e293b">  1-parent spectral cut ψ₂ + 1-to-1 functional map π</text>
+  <text x="375" y="182" font-size="10.2" fill="#1e293b">• Headless-Chicken (A05): matched random donor graph</text>
+  <text x="375" y="206" font-size="10.2" fill="#1e293b">• Unaligned Cut (A10): index cut without map π</text>
+  <text x="375" y="230" font-size="10.2" fill="#1e293b">• Homologous Blend (A11): 50:50 matched weight mean</text>
+  <rect data-card="1" x="710" y="62" width="334" height="196" rx="8" fill="#fefce8" stroke="#a16207" stroke-width="1.4"/>
+  <text x="722" y="85" font-size="12.0" font-weight="700" fill="#a16207">C. Demography, Common Garden &amp; Truth Table</text>
+  <text x="722" y="110" font-size="10.2" fill="#1e293b">• Dynamic Beverton–Holt pop. N_w ∈ [0, 128] (4 cells × 32)</text>
+  <text x="722" y="134" font-size="10.2" fill="#1e293b">• Equal k_tour = 3, cap ≤ 6 offspring, migration m = 0.06</text>
+  <text x="722" y="158" font-size="10.2" fill="#1e293b">• Common Garden Y_CG: single-focal assay (12 episodes,</text>
+  <text x="722" y="182" font-size="10.2" fill="#1e293b">  480 ticks, ΔW_fast = 0, explicit node/edge cost)</text>
+  <text x="722" y="206" font-size="10.2" fill="#1e293b">• Gatekeepers P1 (Fisher–Muller) &amp; P2 (Irrev. Load):</text>
+  <text x="722" y="230" font-size="10.2" fill="#1e293b">  Composite IUT Wilcoxon + ordered 6-row Truth Table</text>
+  <rect data-card="1" x="16" y="274" width="1028" height="122" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.3"/>
+  <text x="30" y="297" font-size="12.2" font-weight="700" fill="#0f172a">Causal Isolation Across Three Preregistered Habitats (Clonal Pilot Calibration on Seeds 10,001–10,012)</text>
+  <circle cx="35" cy="319" r="4" fill="#334155"/>
+  <text x="46" y="323" font-size="11.0" fill="#1e293b">E0 Smooth Single-Task Control (A01–A02): Unimodal chemotaxis, DiD baseline &amp; TOST (±0.0212)</text>
+  <circle cx="35" cy="346" r="4" fill="#0f766e"/>
+  <text x="46" y="350" font-size="11.0" fill="#1e293b">E1 Sympatric Multi-Task &amp; Load (A03–A05, A08–A09): Nominal Γ_DF = 35.82 &amp; L = 64 irreversible load</text>
+  <circle cx="35" cy="373" r="4" fill="#1d4ed8"/>
+  <text x="46" y="377" font-size="11.0" fill="#1e293b">E2 Four-Biome Structured Habitat (A06–A07, A10–A17): Operators (H3a), Mate Choice (H3b), 2× Cost (H3c), Hebb (H4)</text>
+</svg>

@@ -1,20 +1,33 @@
 cff-version: 1.2.0
-title: "Project Chiasma (V4): Executable Preregistration and Multi-World GPU Structural Neuroevolution Testbed"
-message: "If you use this software, preregistered protocol, or empirical benchmarks, please cite it using the metadata below."
+title: "Chiasma: Subgraph Recombination, Clonal Interference, and Irreversible Mutational Load in Variable-Topology Recurrent Neural Agents"
+message: "If you use the Project Chiasma (V4) simulation engine, preregistered protocol, or holdout datasets, please cite it using the metadata below."
 type: software
-authors:
-  - family-names: Schweizer
-    given-names: Martin
-    affiliation: "Luminea Research — Independent AI Research, Munich, Germany"
-repository-code: "https://github.com/Luminea-Research/chiasma"
+version: "1.0.0"
+doi: "10.5281/zenodo.25014818"
+date-released: "2026-12-11"
 url: "https://luminea-research.org"
-license: Apache-2.0
-version: "0.1.1-preregistration"
-date-released: "2026-12-09"
+repository-code: "https://github.com/Luminea-Research/chiasma"
+license: "Apache-2.0"
+authors:
+  - family-names: "Schweizer"
+    given-names: "Martin"
+    affiliation: "Luminea Research — Independent AI Research, Munich, Germany"
 keywords:
   - neuroevolution
   - genetic-recombination
+  - recombination-load
   - clonal-interference
   - mullers-ratchet
   - artificial-life
-  - preregistration
+  - executable-preregistration
+abstract: >-
+  Preregistered 17-arm evolutionary simulation study (10.5281/zenodo.25025145; k = 50 holdout worlds,
+  G_end = 3,000 generations, 2.55 million world-generations) testing whether single-parent spectral
+  Fiedler subgraph crossover of functionally matched variable-topology recurrent neural networks
+  outperforms single-parent clonal evolution on isolated single-focal Common-Garden net metabolic
+  energy (Y_CG). Refutes the primary hypothesis in the opposite direction (Truth-Table Row 5):
+  discrete subgraph crossover at p_cx = 0.80 is less destructive than matched random donor graphs in
+  50/50 worlds (+0.1872) yet significantly reduces Y_CG below clonal evolution across smooth (-0.0924),
+  sympatric multi-task (-0.2411, p_Holm = 2.97e-5), and four-biome structured habitats (-0.1987,
+  p_Holm = 2.97e-5), while functionally matched 50:50 weight averaging mitigates cutting damage after
+  G ~ 1,000 without surpassing clonal evolution.

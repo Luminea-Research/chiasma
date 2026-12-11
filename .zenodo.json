@@ -1,7 +1,7 @@
 {
-  "title": "Project Chiasma (V4) — Executable Preregistration: Subgraph Recombination, Clonal Interference, and Mutational Load in Variable-Topology Neural Agents",
+  "title": "Chiasma: Subgraph Recombination, Clonal Interference, and Irreversible Mutational Load in Variable-Topology Recurrent Neural Agents",
   "upload_type": "software",
-  "description": "Publicly timestamped executable preregistration (v0.1.1-preregistration technical compute amendment under Concept DOI 10.5281/zenodo.25014818, registered prior to executing any E1/E2 holdout arm A03-A17) for Project Chiasma (V4), locking all neural topology operators, variable-N Beverton-Holt demographic dynamics, 17 experimental arms, blind clonal calibration parameters, SHA-256 source checksums, and the deterministic 6-row Intersection-Union Truth-Table statistical evaluation script.",
+  "description": "Complete v1.0.0 code, raw k = 50 holdout world datasets (17 experimental arms x 3,000 generations = 2.55 million world-generations), verified frozen executable preregistration manifest (15/15 bit-identical Python modules matching 10.5281/zenodo.25025145 under Concept DOI 10.5281/zenodo.25014818), and trilingual (English, German, Chinese) manuscripts and vector figures for Project Chiasma (V4). Demonstrates that symmetric single-parent Fiedler subgraph crossover at p_cx = 0.80 significantly impairs Common-Garden net metabolic adaptation relative to clonal evolution across smooth, sympatric, and structured habitats (Truth-Table Row 5), while homologous 50:50 weight averaging mitigates cutting damage after G ~ 1,000 without surpassing clonal evolution.",
   "creators": [
     {
       "name": "Schweizer, Martin",
@@ -13,7 +13,8 @@
   "keywords": [
     "neuroevolution",
     "sexual recombination",
-    "Fisher-Muller effect",
+    "recombination load",
+    "clonal interference",
     "Muller's ratchet",
     "artificial life",
     "executable preregistration"

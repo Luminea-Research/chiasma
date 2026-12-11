@@ -157,9 +157,13 @@ def main() -> None:
     if pilot_3000_src.exists():
         shutil.copy2(pilot_3000_src, stage2_res_dir / "blind_pilot_deep3000_trajectory.json")
 
-    # 2. Generate SHA-256 manifest in `v4/SHA256SUMS.txt`
+    # 2. Strictly verify (NEVER overwrite!) frozen preregistered SHA-256 manifest in `v4/SHA256SUMS.txt`
     manifest_text = generate_sha256_manifest(V4_ROOT)
-    (V4_ROOT / "SHA256SUMS.txt").write_text(manifest_text, encoding="utf-8")
+    existing_manifest = (V4_ROOT / "SHA256SUMS.txt").read_text(encoding="utf-8")
+    if manifest_text != existing_manifest:
+        raise AssertionError(
+            "CRITICAL: Frozen preregistered .py files diverge from SHA256SUMS.txt (10.5281/zenodo.25025145)!"
+        )
 
     # 3. Rebuild `v4/dist/public-release/` preserving `.git` if present
     if RELEASE_DIR.exists():
@@ -172,13 +176,22 @@ def main() -> None:
                 child.unlink()
     RELEASE_DIR.mkdir(parents=True, exist_ok=True)
 
-    for fname in ("CITATION.cff", "README.md", "PREREGISTRATION.md", "pyproject.toml", "SHA256SUMS.txt", ".zenodo.json", ".gitattributes"):
+    for fname in (
+        "CITATION.cff",
+        "README.md",
+        "PREREGISTRATION.md",
+        "PREREGISTRATION_UNLOCK.json",
+        "pyproject.toml",
+        "SHA256SUMS.txt",
+        ".zenodo.json",
+        ".gitattributes",
+    ):
         shutil.copy2(V4_ROOT / fname, RELEASE_DIR / fname)
 
     (RELEASE_DIR / ".gitignore").write_text(PUBLIC_GITIGNORE, encoding="utf-8")
     (RELEASE_DIR / "LICENSE").write_text(APACHE_AND_CC_LICENSE, encoding="utf-8")
 
-    for folder in ("chiasma", "scripts", "tests", "results"):
+    for folder in ("chiasma", "scripts", "tests", "tools", "results"):
         if (V4_ROOT / folder).exists():
             _copy_clean_tree(V4_ROOT / folder, RELEASE_DIR / folder)
     if (V4_ROOT / "publication").exists():
